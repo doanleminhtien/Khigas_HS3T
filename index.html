@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Trị Gas IoT</title>
+    <style>
+        :root {
+            --primary: #00d2ff;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --danger: #ff4b2b;
+            --safe: #00ff87;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; width: 100%; max-width: 1000px; }
+        .card { background: var(--card); padding: 20px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); }
+        .gas-val { font-size: 3.5rem; font-weight: bold; color: var(--primary); margin: 10px 0; }
+        .btn-group { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+        button { padding: 12px 25px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-on { background: var(--danger); color: white; }
+        .btn-off { background: #475569; color: white; }
+        button:hover { transform: scale(1.05); opacity: 0.9; }
+        
+        .charts-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin-top: 15px; }
+        /* Filter để làm biểu đồ tiệp màu với nền tối của web */
+        iframe { width: 100%; height: 260px; border-radius: 15px; border: none; filter: invert(0.9) hue-rotate(180deg); }
+        .chart-title { font-size: 0.8rem; margin-bottom: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <h1 style="color: var(--primary); text-transform: uppercase; letter-spacing: 3px;">Gas Control Center</h1>
+
+    <div class="grid">
+        <div class="card">
+            <h3>NỒNG ĐỘ GAS </h3>
+            <div id="gasValue" class="gas-val">--</div>
+            <p>Trạng thái: <span id="txtStatus">Đang quét...</span></p>
+        </div>
+
+        <div class="card">
+            <h3>ĐIỀU KHIỂN HỆ THỐNG</h3>
+            <p>Sử dụng API Cloud Blynk </p>
+            <div class="btn-group">
+                <button class="btn-on" onclick="controlBlynk(1)">BẬT HỆ THỐNG</button>
+                <button class="btn-off" onclick="controlBlynk(0)">TẮT HỆ THỐNG</button>
+            </div>
+            <p style="font-size: 0.8rem; color: #94a3b8; margin-top: 15px;">
+                Phản hồi: <span id="blynkStatus">Sẵn sàng</span>
+            </p>
+        </div>
+
+        <div class="card" style="grid-column: 1 / -1;">
+            <h3>PHÂN TÍCH LỊCH SỬ DỮ LIỆU (ThingSpeak)</h3>
+            <div class="charts-container">
+                <div>
+                    <div class="chart-title" style="color: var(--primary);">Nồng độ khí gas (PPM)</div>
+                    <iframe src="https://thingspeak.com/channels/3225628/charts/1?bgcolor=%23ffffff&color=%2300d2ff&dynamic=true&results=60&title=Nồng+độ+khí+gas&type=line&yaxis=PPM&xaxis=Thời+gian"></iframe>
+                </div>
+                <div>
+                    <div class="chart-title" style="color: var(--danger);">Trạng thái cảnh báo </div>
+                    <iframe src="https://thingspeak.com/channels/3225628/charts/2?bgcolor=%23ffffff&color=%23ff4b2b&dynamic=true&results=60&title=Trạng+thái+Cảnh+báo&type=step&yaxis=Báo+động&xaxis=Thời+gian"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const blynkToken = "m2wDtK9M6gBCxtCa7qD14r9IXMLhqeq1";
+
+        // Cập nhật số liệu từ Blynk mỗi 2 giây
+        async function updateGas() {
+            try {
+                const res = await fetch(`https://sgp1.blynk.cloud/external/api/get?token=${blynkToken}&V2`);
+                const val = await res.text();
+                document.getElementById('gasValue').innerText = val;
+                
+                const status = document.getElementById('txtStatus');
+                if(parseInt(val) > 400) {
+                    status.innerText = "NGUY HIỂM!";
+                    status.style.color = "#ff4b2b";
+                } else {
+                    status.innerText = "AN TOÀN";
+                    status.style.color = "#00ff87";
+                }
+            } catch (e) { console.log("Lỗi kết nối Blynk"); }
+        }
+
+        // Gửi lệnh điều khiển bơm/còi qua Virtual Pin V1
+        async function controlBlynk(value) {
+            const url = `https://sgp1.blynk.cloud/external/api/update?token=${blynkToken}&V1=${value}`;
+            const statusLabel = document.getElementById('blynkStatus');
+            
+            try {
+                statusLabel.innerText = "Đang gửi lệnh...";
+                const response = await fetch(url);
+                if (response.ok) {
+                    statusLabel.innerText = value === 1 ? "Đã bật hệ thống" : "Đã tắt hệ thống";
+                    statusLabel.style.color = value === 1 ? "#ff4b2b" : "#00ff87";
+                }
+            } catch (error) {
+                alert("Lỗi: Không thể gửi lệnh tới Cloud!");
+            }
+        }
+
+        setInterval(updateGas, 2000); 
+        updateGas();
+    </script>
+</body>
+</html>
